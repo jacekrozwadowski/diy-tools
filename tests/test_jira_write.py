@@ -51,9 +51,9 @@ def test_dry_run_writes_nothing(create, fake_atlassian) -> None:
     assert jira.calls == []
     assert out["dry_run"] is True
     assert out["test_plan"] == {
-        "summary": "Plan testów logowania",
-        "labels": ["TestAutomation", "regresja"],
         "project": {"key": "ABC"},
+        "summary": "Plan testów logowania",
+        "labels": ["Regresja"],
     }
     assert out["test_cases"] == [
         {"summary": "Logowanie poprawnym hasłem", "type": "Pozytywny", "steps": 2},
@@ -79,12 +79,12 @@ def test_create_plan_and_cases(create, fake_atlassian) -> None:
         "summary": "Plan testów logowania",
         "description": "Zakres: ABC-1",
         "issuetype": {"name": "Test Plan"},
-        "labels": ["TestAutomation", "regresja"],
+        "labels": ["Regresja"],
         "priority": {"name": "Low"},
     }
     assert first["issuetype"] == {"name": "Test Case"}
     assert first["parent"] == {"key": "ABC-1"}
-    assert first["labels"] == ["TestAutomation"]
+    assert first["labels"] == ["Regresja"]
     assert first["priority"] == {"name": "Low"}
     assert first["customfield_10411"] == "Pozytywny"
     assert first["customfield_10208"] == {
@@ -113,6 +113,26 @@ def test_config_from_env(create, fake_atlassian, monkeypatch) -> None:
     case = jira.created[1]["fields"]
     assert case["customfield_1"] == {"value": "Pozytywny"}
     assert "customfield_2" in case and case["priority"] == {"name": "Medium"}
+
+
+def test_assignee_and_extra_labels(create, fake_atlassian, monkeypatch) -> None:
+    jira, _ = fake_atlassian
+    monkeypatch.setenv("JIRA_TEST_ASSIGNEE", "domyslny")
+    monkeypatch.setenv("JIRA_TEST_LABELS", "TestAutomation, Sprint7")
+    preview = create.invoke(ARGS)
+    assert preview["test_plan"]["assignee"] == {"name": "domyslny"}
+    create.invoke({**ARGS, "assignee": "jan.kowalski", "dry_run": False})
+    plan = jira.created[0]["fields"]
+    assert plan["assignee"] == {"name": "jan.kowalski"}
+    assert plan["labels"] == ["Regresja", "TestAutomation", "Sprint7"]
+    assert "assignee" not in jira.created[1]["fields"]
+    assert jira.created[1]["fields"]["labels"] == ["Regresja", "TestAutomation", "Sprint7"]
+
+
+def test_no_assignee_by_default(create, fake_atlassian) -> None:
+    jira, _ = fake_atlassian
+    create.invoke({**ARGS, "dry_run": False})
+    assert "assignee" not in jira.created[0]["fields"]
 
 
 def test_case_error_does_not_stop_others(create, fake_atlassian) -> None:

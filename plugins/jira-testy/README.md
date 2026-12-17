@@ -6,7 +6,7 @@ Server/Data Center z Personal Access Token (PAT). Przeznaczony dla modelu lokaln
 więc wszystko, co trafia do modelu, jest odchudzone i przycięte.
 
 Wymaga DIY 1.3 (`diy plugins add`, `diy plugins deps jira-testy`).
-**Stan:** narzędzia gotowe; skill z regułami i przepływ YAML w przygotowaniu.
+**Stan:** narzędzia, skill i przepływ gotowe; czekają na test z prawdziwą Jirą.
 
 ## Narzędzia
 
@@ -18,6 +18,24 @@ Wymaga DIY 1.3 (`diy plugins add`, `diy plugins deps jira-testy`).
 
 Błędy (brak konfiguracji, HTTP, zły JQL, złe dane) wracają do modelu jako treść wyniku,
 więc model może je poprawić albo wyjaśnić użytkownikowi.
+
+## Skill i przepływ
+
+- Skill `test-plan-jira`: kolejność pracy, rodzaje testów, pokrycie (Pozytywny, Negatywny,
+  Graniczny), nazewnictwo planu i przypadków, zasady kroków i przykład JSON dla modelu.
+- Przepływ `jira-test-plan`: krótkie kroki pod model lokalny. Kod pobiera zgłoszenia
+  i strony, agent (bez narzędzi, ze skillem) pisze przypadki jako JSON, kod robi podgląd,
+  a zapis tylko z `save=true`.
+
+```
+diy run jira-test-plan --input project=ABC --input test_type=regresja --input jql="ABC-1, ABC-2"
+diy run jira-test-plan --input project=ABC --input test_type=systemowe --input pages=https://confluence.example.com/x/AbCd --input keywords="logowanie, hasło"
+# po obejrzeniu podglądu ten sam przebieg z zapisem:
+diy run jira-test-plan ... --input save=true
+```
+
+Przy `save=true` agent pisze przypadki od nowa, więc zapisany plan może się trochę różnić
+od podglądu. Jeśli to przeszkadza, zapisz plan w czacie: podgląd i zapis tego samego JSON-a.
 
 ## Konfiguracja
 
@@ -42,14 +60,17 @@ Pola Jiry (opcjonalnie, wartości domyślne w nawiasach):
 | --- | --- |
 | `JIRA_TEST_PLAN_ISSUE_TYPE` | typ zgłoszenia planu (`Test Plan`) |
 | `JIRA_TEST_CASE_ISSUE_TYPE` | typ zgłoszenia przypadku (`Test Case`) |
-| `JIRA_TEST_LABEL` | etykieta planu i przypadków (`TestAutomation`) |
+| `JIRA_TEST_LABELS` | dodatkowe etykiety planu i przypadków po przecinku (brak) |
+| `JIRA_TEST_ASSIGNEE` | domyślny login osoby przypisanej do planu (brak) |
 | `JIRA_TEST_PRIORITY` | priorytet (`Low`) |
 | `JIRA_TEST_CASE_TYPE_FIELD` | pole typu przypadku (`customfield_10411`) |
 | `JIRA_TEST_CASE_TYPE_AS_OPTION` | `true`: typ wysyłany jako `{"value": ...}` (pole wyboru) |
 | `JIRA_TEST_STEPS_FIELD` | pole tabeli kroków (`customfield_10208`) |
 
-Test Plan dostaje etykiety `TestAutomation` i rodzaj testów (`unit`, `regresja`,
-`systemowe`, `wydajnosciowe`, `integracyjne`). Test Case ma `parent` = klucz planu,
+Test Plan dostaje etykietę z rodzajem testów (`Unit`, `Regresja`, `Systemowe`,
+`Wydajnosciowe`, `Integracyjne`) i `assignee`: twórcę (`creator`) zgłoszenia źródłowego
+(w przepływie z pierwszego zgłoszenia z `jql`, w czacie podaje go model), parametr
+`assignee` albo `JIRA_TEST_ASSIGNEE`. Test Case ma tę samą etykietę, `parent` = klucz planu,
 typ `Pozytywny`/`Negatywny`/`Graniczny` i kroki (Action, Input, Expected result).
 
 ## Pliki
@@ -63,3 +84,4 @@ typ `Pozytywny`/`Negatywny`/`Graniczny` i kroki (Action, Input, Expected result)
 | `tools/_confluence_text.py` | XHTML Confluence → Markdown, sekcje, filtr słów kluczowych |
 | `tools/_test_plan.py` | walidacja przypadków (Pydantic) i pola Jiry |
 | `skills/test-plan-jira/` | reguły tworzenia planu |
+| `flows/jira-test-plan.yaml` | przepływ: odczyt, przypadki, podgląd, zapis |

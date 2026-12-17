@@ -14,6 +14,7 @@ def issue(key: str, description: str = "Opis", **extra) -> dict:
         "issuetype": {"name": "Story"},
         "status": {"name": "Open"},
         "priority": {"name": "Major"},
+        "creator": {"name": "jan.kowalski", "displayName": "Jan Kowalski"},
         "labels": ["web"],
         "components": [{"name": "Logowanie"}],
         "fixVersions": [{"name": "1.2"}],
@@ -52,6 +53,7 @@ def test_issues_compact(get_issues, fake_atlassian) -> None:
         "type": "Story",
         "status": "Open",
         "priority": "Major",
+        "creator": "jan.kowalski",
         "summary": "Zgłoszenie ABC-2",
         "labels": ["web"],
         "components": ["Logowanie"],
@@ -70,6 +72,7 @@ def test_extra_fields_and_limit(get_issues, fake_atlassian) -> None:
     assert "[... przycięto" in item["customfield_1"]
     _, path, params = jira.calls[0]
     assert path == "rest/api/2/search" and params["fields"].endswith(",customfield_1")
+    assert "creator" in params["fields"].split(",")
 
 
 def test_max_results_capped(get_issues, fake_atlassian) -> None:

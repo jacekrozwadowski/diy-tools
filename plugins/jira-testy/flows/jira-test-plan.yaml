@@ -1,0 +1,75 @@
+# Test Plan w Jirze z krótkich kroków (pod model lokalny).
+#   Podgląd: diy run jira-test-plan --input project=ABC --input test_type=regresja --input jql=ABC-123
+#   Zapis:   to samo z --input save=true (po obejrzeniu podglądu)
+name: jira-test-plan
+description: Test Plan i Test Case'y w Jirze na podstawie zgłoszeń i stron Confluence
+inputs:
+  project: {type: string, description: "Klucz projektu Jira, np. ABC"}
+  test_type:
+    type: string
+    enum: [unit, regresja, systemowe, wydajnosciowe, integracyjne]
+    description: Rodzaj testów
+  jql: {type: string, default: "", description: "JQL albo klucze zgłoszeń, np. ABC-1, ABC-2"}
+  pages: {type: array, default: [], description: "Strony Confluence: linki, ID albo PRZESTRZEŃ:Tytuł"}
+  keywords: {type: string, default: "", description: "Słowa kluczowe sekcji stron (po przecinku)"}
+  assignee:
+    type: string
+    default: ""
+    description: "Login osoby przypisanej (puste = twórca pierwszego zgłoszenia z jql)"
+  max_cases: {type: integer, default: 8, description: "Najwięcej przypadków testowych"}
+  save: {type: boolean, default: false, description: "true = zapis w Jirze, false = tylko podgląd"}
+# Zapis w Jirze bez pytania, ale tylko gdy save=true (krok save).
+approve: [jira_create_test_plan]
+steps:
+  - id: issues
+    tool: jira_get_issues
+    when: "${{ len(inputs.jql) > 0 }}"
+    with: {jql: "${{ inputs.jql }}", max_results: 10}
+  - id: pages
+    tool: confluence_get_pages
+    when: "${{ len(inputs.pages) > 0 }}"
+    with: {pages: "${{ inputs.pages }}", keywords: "${{ inputs.keywords }}", max_chars: 6000}
+  - id: cases
+    agent: default
+    read_only: true
+    tools: []
+    skills: [test-plan-jira]
+    format: json
+    retry: 2
+    prompt: |
+      Przygotuj Test Plan rodzaju "${{ inputs.test_type }}" dla projektu ${{ inputs.project }}
+      według skilla test-plan-jira (nazewnictwo, pokrycie, kroki).
+      Najwyżej ${{ inputs.max_cases }} przypadków. Nie wymyślaj wymagań spoza źródeł.
+
+      Zgłoszenia Jiry:
+      ${{ steps.issues.output or "brak" }}
+
+      Strony Confluence:
+      ${{ steps.pages.output or "brak" }}
+
+      Odpowiedz wyłącznie JSON-em:
+      {"summary": "...", "description": "...", "cases": [{"summary": "...", "description": "...",
+      "type": "Pozytywny|Negatywny|Graniczny", "steps": [{"action": "...", "input": "...",
+      "expected": "..."}]}]}
+  - id: preview
+    tool: jira_create_test_plan
+    with:
+      project: "${{ inputs.project }}"
+      summary: "${{ steps.cases.output.summary }}"
+      description: "${{ steps.cases.output.description }}"
+      test_type: "${{ inputs.test_type }}"
+      cases: "${{ steps.cases.output.cases }}"
+      assignee: "${{ inputs.assignee or (steps.issues.output.issues[0].creator if steps.issues.output and len(steps.issues.output.issues) > 0 and 'creator' in steps.issues.output.issues[0] else '') }}"
+      dry_run: true
+  - id: save
+    tool: jira_create_test_plan
+    when: "${{ inputs.save }}"
+    with:
+      project: "${{ inputs.project }}"
+      summary: "${{ steps.cases.output.summary }}"
+      description: "${{ steps.cases.output.description }}"
+      test_type: "${{ inputs.test_type }}"
+      cases: "${{ steps.cases.output.cases }}"
+      assignee: "${{ inputs.assignee or (steps.issues.output.issues[0].creator if steps.issues.output and len(steps.issues.output.issues) > 0 and 'creator' in steps.issues.output.issues[0] else '') }}"
+      dry_run: false
+output: "${{ steps.save.output if inputs.save else steps.preview.output }}"

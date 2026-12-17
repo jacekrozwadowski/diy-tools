@@ -51,6 +51,14 @@ CASE_TYPE_ALIASES = {
     "brzegowy": "Graniczny",
     "graniczne": "Graniczny",
 }
+# Etykieta Test Planu dla rodzaju testów.
+TEST_TYPE_LABELS = {
+    "unit": "Unit",
+    "regresja": "Regresja",
+    "systemowe": "Systemowe",
+    "wydajnosciowe": "Wydajnosciowe",
+    "integracyjne": "Integracyjne",
+}
 STEP_COLUMNS = ("Action", "Input", "Expected result")
 MAX_CASES = 50
 
@@ -107,12 +115,12 @@ class PlanConfig:
 
     plan_issue_type: str = "Test Plan"
     case_issue_type: str = "Test Case"
-    label: str = "TestAutomation"
     priority: str = "Low"
     case_type_field: str = "customfield_10411"
     steps_field: str = "customfield_10208"
     case_type_as_option: bool = False
-    extra_plan_labels: tuple[str, ...] = field(default_factory=tuple)
+    extra_labels: tuple[str, ...] = field(default_factory=tuple)
+    assignee: str = ""
 
     @classmethod
     def from_env(cls) -> PlanConfig:
@@ -120,27 +128,44 @@ class PlanConfig:
         return cls(
             plan_issue_type=_env("JIRA_TEST_PLAN_ISSUE_TYPE", cls.plan_issue_type),
             case_issue_type=_env("JIRA_TEST_CASE_ISSUE_TYPE", cls.case_issue_type),
-            label=_env("JIRA_TEST_LABEL", cls.label),
             priority=_env("JIRA_TEST_PRIORITY", cls.priority),
             case_type_field=_env("JIRA_TEST_CASE_TYPE_FIELD", cls.case_type_field),
             steps_field=_env("JIRA_TEST_STEPS_FIELD", cls.steps_field),
             case_type_as_option=option,
+            extra_labels=tuple(
+                x.strip() for x in _env("JIRA_TEST_LABELS", "").split(",") if x.strip()
+            ),
+            assignee=_env("JIRA_TEST_ASSIGNEE", ""),
         )
 
 
+def labels(test_type: str, config: PlanConfig) -> list[str]:
+    """Etykiety planu i przypadków: rodzaj testów (np. Regresja) i dodatkowe z JIRA_TEST_LABELS."""
+    first = TEST_TYPE_LABELS.get(test_type, test_type)
+    return list(dict.fromkeys([first, *config.extra_labels]))
+
+
 def plan_fields(
-    project: str, summary: str, description: str, test_type: str, config: PlanConfig
+    project: str,
+    summary: str,
+    description: str,
+    test_type: str,
+    config: PlanConfig,
+    assignee: str = "",
 ) -> dict[str, Any]:
-    """Pola zgłoszenia Test Plan; rodzaj testów trafia do etykiet."""
-    labels = list(dict.fromkeys([config.label, test_type, *config.extra_plan_labels]))
-    return {
+    """Pola zgłoszenia Test Plan: etykiety z :func:`labels` i osoba przypisana (login Jiry)."""
+    fields: dict[str, Any] = {
         "project": {"key": project},
         "summary": summary,
         "description": description,
         "issuetype": {"name": config.plan_issue_type},
-        "labels": labels,
+        "labels": labels(test_type, config),
         "priority": {"name": config.priority},
     }
+    who = assignee.strip() or config.assignee
+    if who:
+        fields["assignee"] = {"name": who}
+    return fields
 
 
 def steps_value(steps: list[StepInput]) -> dict[str, Any]:
@@ -152,7 +177,9 @@ def steps_value(steps: list[StepInput]) -> dict[str, Any]:
     }
 
 
-def case_fields(project: str, plan_key: str, case: CaseInput, config: PlanConfig) -> dict[str, Any]:
+def case_fields(
+    project: str, plan_key: str, case: CaseInput, test_type: str, config: PlanConfig
+) -> dict[str, Any]:
     """Pola zgłoszenia Test Case podpiętego pod Test Plan (``parent``)."""
     case_type: Any = {"value": case.type} if config.case_type_as_option else case.type
     return {
@@ -161,7 +188,7 @@ def case_fields(project: str, plan_key: str, case: CaseInput, config: PlanConfig
         "description": case.description,
         "issuetype": {"name": config.case_issue_type},
         "parent": {"key": plan_key},
-        "labels": [config.label],
+        "labels": labels(test_type, config),
         "priority": {"name": config.priority},
         config.case_type_field: case_type,
         config.steps_field: steps_value(case.steps),

@@ -116,6 +116,13 @@ class FakeJira:
             keys = {k.strip() for k in match.group(1).split(",")}
             found = [i for i in found if i["key"] in keys]
         limit = int(params.get("maxResults", 50))
+        wanted = set(str(params.get("fields", "*all")).split(","))
+        if "*all" not in wanted:
+            # Jak prawdziwa Jira: tylko pola, o które poproszono.
+            found = [
+                {**i, "fields": {k: v for k, v in i["fields"].items() if k in wanted}}
+                for i in found
+            ]
         return {"total": len(found), "issues": found[:limit]}
 
     def post(self, path: str, data: dict[str, Any] | None = None, **_: Any) -> Any:

@@ -21,6 +21,7 @@ from ._test_plan import (
 )
 
 PLAN_KEY_PLACEHOLDER = "<klucz Test Planu>"
+PREVIEW_KEYS = ("project", "summary", "labels", "assignee")
 
 
 def _validation_message(exc: ValidationError, index: int | None = None) -> str:
@@ -54,7 +55,7 @@ def _preview(plan: dict[str, Any], cases: list[CaseInput], sample: dict[str, Any
     return {
         "dry_run": True,
         "message": "Nic nie zapisano. Pokaż podgląd użytkownikowi; zapis: dry_run=false.",
-        "test_plan": {k: plan[k] for k in ("summary", "labels")} | {"project": plan["project"]},
+        "test_plan": {k: plan[k] for k in PREVIEW_KEYS if k in plan},
         "test_cases": [
             {"summary": c.summary, "type": c.type, "steps": len(c.steps)} for c in cases
         ],
@@ -75,6 +76,9 @@ def jira_create_test_plan(
         "Przypadki testowe: summary, description, type (Pozytywny/Negatywny/Graniczny), "
         "steps (lista {action, input, expected})",
     ],
+    assignee: Annotated[
+        str, "Login osoby przypisanej: creator zgłoszenia źródłowego z jira_get_issues"
+    ] = "",
     dry_run: Annotated[bool, "True = tylko podgląd, bez zapisu w Jirze"] = True,
 ) -> dict[str, Any]:
     """Tworzy w Jirze Test Plan i podpięte pod niego Test Case'y.
@@ -93,10 +97,10 @@ def jira_create_test_plan(
         raise fail(f"Nieznany rodzaj testów {test_type!r}; dozwolone: {allowed}.")
     valid_cases = validate_cases(list(cases))
     config = PlanConfig.from_env()
-    plan = plan_fields(project_key, summary.strip(), description.strip(), kind, config)
+    plan = plan_fields(project_key, summary.strip(), description.strip(), kind, config, assignee)
 
     if dry_run:
-        sample = case_fields(project_key, PLAN_KEY_PLACEHOLDER, valid_cases[0], config)
+        sample = case_fields(project_key, PLAN_KEY_PLACEHOLDER, valid_cases[0], kind, config)
         return _preview(plan, valid_cases, sample)
 
     api = client("jira")
@@ -114,7 +118,7 @@ def jira_create_test_plan(
         "errors": [],
     }
     for case in valid_cases:
-        fields = case_fields(project_key, plan_key, case, config)
+        fields = case_fields(project_key, plan_key, case, kind, config)
         try:
             done = api.post("rest/api/2/issue", data={"fields": fields})
             result["test_cases"].append({"key": done.get("key"), "summary": case.summary})
