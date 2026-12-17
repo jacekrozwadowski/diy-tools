@@ -1,0 +1,10 @@
+{
+  "name": "jira-testy",
+  "version": "0.1.0",
+  "description": "Test Plan i Test Case w Jirze na podstawie zgłoszeń Jiry i stron Confluence (Server/DC, PAT)",
+  "author": {
+    "name": "Jacek Rozwadowski"
+  },
+  "license": "MIT",
+  "keywords": ["jira", "confluence", "testy", "test-plan"]
+}

@@ -1,0 +1,46 @@
+[build-system]
+requires = ["hatchling>=1.26"]
+build-backend = "hatchling.build"
+
+# Repo nie jest pakietem do dystrybucji: pyproject służy do środowiska deweloperskiego
+# i testów (pip install -e ".[dev]"). Pluginy instaluje `diy plugins add`.
+[project]
+name = "diy-tools"
+version = "0.1.0"
+description = "Pluginy z narzędziami dla DIY Agent Toolkit"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "MIT"
+license-files = ["LICENSE"]
+dependencies = [
+    # DIY Agent Toolkit nie jest na PyPI: wheel z GitHub Releases.
+    "diy-agent-toolkit @ https://github.com/jacekrozwadowski/diy-agent-toolkit/releases/download/v1.2.0/diy_agent_toolkit-1.2.0-py3-none-any.whl",
+    # Zależności pluginów (każda pozycja z plugins/*/requirements.txt; pilnuje tego test).
+    "atlassian-python-api>=4.0,<6",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8",
+    "ruff>=0.8",
+]
+
+[tool.hatch.metadata]
+allow-direct-references = true
+
+[tool.hatch.build.targets.wheel]
+bypass-selection = true
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-ra"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["diy_agent_toolkit"]

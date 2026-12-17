@@ -1,0 +1,15 @@
+{
+  "name": "diy-tools",
+  "description": "Narzędzia, skille i przepływy dla DIY Agent Toolkit (format pluginów Claude Code)",
+  "owner": {
+    "name": "Jacek Rozwadowski"
+  },
+  "plugins": [
+    {
+      "name": "jira-testy",
+      "source": "./plugins/jira-testy",
+      "description": "Test Plan i Test Case w Jirze na podstawie zgłoszeń Jiry i stron Confluence (Server/DC, PAT)",
+      "version": "0.1.0"
+    }
+  ]
+}
