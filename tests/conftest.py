@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib
 import importlib.util
 import json
+import re
 import sys
 import types
 from pathlib import Path
@@ -78,40 +79,99 @@ def plugin_module(plugin: Path, module: str) -> types.ModuleType:
     return importlib.import_module(f"{load_package(plugin)}.{module}")
 
 
+class FakeResponse:
+    def __init__(self, status: int, body: dict[str, Any]) -> None:
+        self.status_code = status
+        self._body = body
+
+    def json(self) -> dict[str, Any]:
+        return self._body
+
+
+class FakeHTTPError(Exception):
+    """Jak ``requests.HTTPError``: ma ``response`` ze statusem i treścią JSON."""
+
+    def __init__(self, status: int, body: dict[str, Any]) -> None:
+        super().__init__(f"{status} Client Error")
+        self.response = FakeResponse(status, body)
+
+
 class FakeJira:
-    """Atrapa ``atlassian.Jira`` w pamięci: zapisuje utworzone zgłoszenia."""
+    """Atrapa klienta Jiry (``get``/``post`` REST API v2) w pamięci."""
 
     def __init__(self, issues: list[dict[str, Any]] | None = None) -> None:
         self.issues = list(issues or [])
         self.created: list[dict[str, Any]] = []
+        self.calls: list[tuple[str, str, Any]] = []
+        self.reject: set[str] = set()
 
-    def jql(self, jql: str, limit: int = 50, **_: Any) -> dict[str, Any]:
-        return {"total": len(self.issues), "issues": self.issues[:limit]}
+    def get(self, path: str, params: dict[str, Any] | None = None, **_: Any) -> Any:
+        self.calls.append(("GET", path, params))
+        if path != "rest/api/2/search":
+            raise FakeHTTPError(404, {"errorMessages": [f"brak {path}"]})
+        params = params or {}
+        jql = params.get("jql", "")
+        found = self.issues
+        if match := re.match(r"key in \((.+)\)", jql):
+            keys = {k.strip() for k in match.group(1).split(",")}
+            found = [i for i in found if i["key"] in keys]
+        limit = int(params.get("maxResults", 50))
+        return {"total": len(found), "issues": found[:limit]}
 
-    def create_issue(self, fields: dict[str, Any], **_: Any) -> dict[str, Any]:
+    def post(self, path: str, data: dict[str, Any] | None = None, **_: Any) -> Any:
+        self.calls.append(("POST", path, data))
+        fields = (data or {})["fields"]
+        if fields["summary"] in self.reject:
+            raise FakeHTTPError(400, {"errors": {"summary": "odrzucone przez atrapę"}})
         key = f"{fields['project']['key']}-{len(self.created) + 1}"
         self.created.append({"key": key, "fields": fields})
-        return {"key": key}
+        return {"id": str(len(self.created)), "key": key}
 
 
 class FakeConfluence:
-    """Atrapa ``atlassian.Confluence``: strony po (space, title) i po id."""
+    """Atrapa klienta Confluence (``get`` REST API) w pamięci."""
 
     def __init__(self, pages: list[dict[str, Any]] | None = None) -> None:
         self.pages = list(pages or [])
+        self.calls: list[tuple[str, Any]] = []
 
-    def get_page_by_title(self, space: str, title: str, **_: Any) -> dict[str, Any] | None:
-        return next(
-            (p for p in self.pages if p.get("space") == space and p.get("title") == title), None
-        )
+    def add(self, page_id: str, space: str, title: str, html: str) -> dict[str, Any]:
+        page = {
+            "id": page_id,
+            "title": title,
+            "space": {"key": space},
+            "body": {"storage": {"value": html}},
+            "_links": {"webui": f"/pages/viewpage.action?pageId={page_id}"},
+        }
+        self.pages.append(page)
+        return page
 
-    def get_page_by_id(self, page_id: str, **_: Any) -> dict[str, Any] | None:
-        return next((p for p in self.pages if p.get("id") == page_id), None)
+    def get(self, path: str, params: dict[str, Any] | None = None, **_: Any) -> Any:
+        self.calls.append((path, params))
+        params = params or {}
+        if match := re.fullmatch(r"rest/api/content/(\d+)", path):
+            for page in self.pages:
+                if page["id"] == match.group(1):
+                    return page
+            raise FakeHTTPError(404, {"message": "No content found with id"})
+        if path == "rest/api/content":
+            found = [
+                p
+                for p in self.pages
+                if p["space"]["key"] == params.get("spaceKey") and p["title"] == params.get("title")
+            ]
+            return {"results": found}
+        if path == "rest/api/content/search":
+            title = re.search(r'title = "(.+)"', params["cql"]).group(1).replace('\\"', '"')
+            return {"results": [p for p in self.pages if p["title"] == title]}
+        raise FakeHTTPError(404, {"message": f"brak {path}"})
 
 
 @pytest.fixture
 def fake_atlassian(monkeypatch: pytest.MonkeyPatch) -> tuple[FakeJira, FakeConfluence]:
     """Podmienia klientów pluginu jira-testy na atrapy (bez sieci i bez tokenów)."""
+    monkeypatch.setenv("JIRA_URL", "https://jira.example.com")
+    monkeypatch.setenv("CONFLUENCE_URL", "https://wiki.example.com")
     client_mod = plugin_module(ROOT / "plugins" / "jira-testy", "_client")
 
     jira, confluence = FakeJira(), FakeConfluence()

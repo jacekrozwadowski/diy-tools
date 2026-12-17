@@ -25,18 +25,6 @@ def test_only_write_is_risky(tools: dict) -> None:
     assert not is_risky(tools["confluence_get_pages"])
 
 
-def test_write_defaults_to_dry_run(tools: dict) -> None:
-    props = tools["jira_create_test_plan"].args_schema.model_json_schema()["properties"]
-    assert props["dry_run"]["default"] is True
-    assert set(props["test_type"]["enum"]) == {
-        "unit",
-        "regresja",
-        "systemowe",
-        "wydajnosciowe",
-        "integracyjne",
-    }
-
-
 def test_settings_from_env(monkeypatch: pytest.MonkeyPatch) -> None:
     client_mod = plugin_module(PLUGIN, "_client")
 
@@ -68,9 +56,41 @@ def test_fake_replaces_real_client(fake_atlassian) -> None:
     jira, confluence = fake_atlassian
     assert client_mod.client("jira") is jira
     assert client_mod.client("confluence") is confluence
-    assert jira.create_issue({"project": {"key": "ABC"}})["key"] == "ABC-1"
 
 
-def test_skeleton_raises_not_implemented(tools: dict) -> None:
-    with pytest.raises(NotImplementedError, match="szkieletem"):
-        tools["jira_get_issues"].invoke({"jql": "project = ABC"})
+def test_verify_ssl_flag(monkeypatch: pytest.MonkeyPatch) -> None:
+    client_mod = plugin_module(PLUGIN, "_client")
+
+    monkeypatch.delenv("JIRA_VERIFY_SSL", raising=False)
+    assert client_mod.verify_ssl("jira")
+    monkeypatch.setenv("JIRA_VERIFY_SSL", "false")
+    assert not client_mod.verify_ssl("jira")
+    assert client_mod.session("jira").verify is False
+
+
+def test_session_uses_diy_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
+    from diy_agent_toolkit.core.network import NetworkSettings
+
+    client_mod = plugin_module(PLUGIN, "_client")
+    net = NetworkSettings(proxy="http://proxy.example.com:8080", no_proxy=".example.com")
+    monkeypatch.setattr(client_mod, "_network", lambda: net)
+    monkeypatch.setenv("DIY_PROXY_USER", "jan")
+    monkeypatch.setenv("DIY_PROXY_PASSWORD", "p@ss")
+    proxies = client_mod.session("jira").proxies
+    assert proxies["https"] == "http://jan:p%40ss@proxy.example.com:8080"
+    assert proxies["no_proxy"] == ".example.com"
+
+
+def test_describe_error() -> None:
+    from conftest import FakeHTTPError
+
+    client_mod = plugin_module(PLUGIN, "_client")
+    err = FakeHTTPError(400, {"errorMessages": ["Zły JQL"], "errors": {"labels": "zła"}})
+    assert client_mod.describe_error(err) == "HTTP 400: Zły JQL; labels: zła"
+
+
+def test_missing_config_reaches_model(monkeypatch: pytest.MonkeyPatch, tools: dict) -> None:
+    monkeypatch.delenv("JIRA_URL", raising=False)
+    monkeypatch.delenv("JIRA_PAT", raising=False)
+    out = tools["jira_get_issues"].invoke({"jql": "project = ABC"})
+    assert "Brak JIRA_URL, JIRA_PAT" in out

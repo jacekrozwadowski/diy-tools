@@ -9,7 +9,7 @@ Opis formatu: [docs/format-pluginu.md](docs/format-pluginu.md).
 
 | Plugin | Opis | Stan |
 | --- | --- | --- |
-| [jira-testy](plugins/jira-testy/) | Test Plan i Test Case w Jirze z Jiry i Confluence (Server/DC, PAT) | szkielet |
+| [jira-testy](plugins/jira-testy/) | Test Plan i Test Case w Jirze z Jiry i Confluence (Server/DC, PAT) | narzędzia gotowe, skill i przepływ w toku |
 
 ## Instalacja w DIY
 

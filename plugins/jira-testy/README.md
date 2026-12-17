@@ -2,20 +2,22 @@
 
 Plugin do DIY Agent Toolkit: na podstawie zgłoszeń Jiry i stron Confluence przygotowuje
 Test Plan i Test Case'y i zapisuje je w Jirze przez API. Działa z Jirą i Confluence
-Server/Data Center z Personal Access Token (PAT). Przeznaczony dla modelu lokalnego.
+Server/Data Center z Personal Access Token (PAT). Przeznaczony dla modelu lokalnego,
+więc wszystko, co trafia do modelu, jest odchudzone i przycięte.
 
-Wymaga DIY 1.3 (`diy plugins add`). **Stan: szkielet.** Narzędzia mają opisy i parametry, ale zgłaszają `NotImplementedError`.
+Wymaga DIY 1.3 (`diy plugins add`, `diy plugins deps jira-testy`).
+**Stan:** narzędzia gotowe; skill z regułami i przepływ YAML w przygotowaniu.
 
-## Zawartość
+## Narzędzia
 
-| Element | Ścieżka | Opis |
+| Narzędzie | Zgoda | Co robi |
 | --- | --- | --- |
-| Narzędzie | `tools/jira_read.py` | `jira_get_issues` (odczyt) |
-| Narzędzie | `tools/confluence_read.py` | `confluence_get_pages` (odczyt, przycinanie) |
-| Narzędzie | `tools/jira_write.py` | `jira_create_test_plan` (`risky=True`, domyślnie dry-run) |
-| Wspólny kod | `tools/_client.py` | konfiguracja, klient, przycinanie |
-| Skill | `skills/test-plan-jira/` | reguły tworzenia planu |
-| Zależności | `requirements.txt` | `atlassian-python-api` |
+| `jira_get_issues` | nie | Zgłoszenia po JQL albo kluczach (`ABC-1, ABC-2`): typ, status, tytuł, przycięty opis, opcjonalnie dodatkowe pola (`extra_fields`). Przy wielu zgłoszeniach dalsze opisy są pomijane (`descriptions_skipped`). |
+| `confluence_get_pages` | nie | Strony po linku (`/pages/<id>`, `pageId=`, `/display/PRZESTRZEŃ/Tytuł`, krótki `/x/...`), ID, `PRZESTRZEŃ:Tytuł` albo tytule. Treść jako Markdown bez obrazów i makr technicznych; `keywords` zostawia tylko pasujące sekcje, `max_chars` to twardy limit. |
+| `jira_create_test_plan` | tak | Test Plan i podpięte pod niego Test Case'y. Domyślnie `dry_run`: tylko podgląd. Przypadki są sprawdzane przed zapisem, błąd jednego przypadku nie zatrzymuje pozostałych. |
+
+Błędy (brak konfiguracji, HTTP, zły JQL, złe dane) wracają do modelu jako treść wyniku,
+więc model może je poprawić albo wyjaśnić użytkownikowi.
 
 ## Konfiguracja
 
@@ -27,4 +29,37 @@ JIRA_URL=https://jira.example.com
 JIRA_PAT=...
 CONFLUENCE_URL=https://confluence.example.com
 CONFLUENCE_PAT=...
+# Opcjonalnie dla certyfikatów self-signed:
+# JIRA_VERIFY_SSL=false
+# CONFLUENCE_VERIFY_SSL=false
 ```
+
+Proxy i certyfikaty firmowe są brane z sekcji `[network]` w `~/.diy/config.toml`.
+
+Pola Jiry (opcjonalnie, wartości domyślne w nawiasach):
+
+| Zmienna | Znaczenie |
+| --- | --- |
+| `JIRA_TEST_PLAN_ISSUE_TYPE` | typ zgłoszenia planu (`Test Plan`) |
+| `JIRA_TEST_CASE_ISSUE_TYPE` | typ zgłoszenia przypadku (`Test Case`) |
+| `JIRA_TEST_LABEL` | etykieta planu i przypadków (`TestAutomation`) |
+| `JIRA_TEST_PRIORITY` | priorytet (`Low`) |
+| `JIRA_TEST_CASE_TYPE_FIELD` | pole typu przypadku (`customfield_10411`) |
+| `JIRA_TEST_CASE_TYPE_AS_OPTION` | `true`: typ wysyłany jako `{"value": ...}` (pole wyboru) |
+| `JIRA_TEST_STEPS_FIELD` | pole tabeli kroków (`customfield_10208`) |
+
+Test Plan dostaje etykiety `TestAutomation` i rodzaj testów (`unit`, `regresja`,
+`systemowe`, `wydajnosciowe`, `integracyjne`). Test Case ma `parent` = klucz planu,
+typ `Pozytywny`/`Negatywny`/`Graniczny` i kroki (Action, Input, Expected result).
+
+## Pliki
+
+| Plik | Zawartość |
+| --- | --- |
+| `tools/jira_read.py` | `jira_get_issues` |
+| `tools/confluence_read.py` | `confluence_get_pages`, rozpoznawanie linków |
+| `tools/jira_write.py` | `jira_create_test_plan` |
+| `tools/_client.py` | konfiguracja, sesja HTTP (proxy, certyfikaty), błędy, przycinanie |
+| `tools/_confluence_text.py` | XHTML Confluence → Markdown, sekcje, filtr słów kluczowych |
+| `tools/_test_plan.py` | walidacja przypadków (Pydantic) i pola Jiry |
+| `skills/test-plan-jira/` | reguły tworzenia planu |

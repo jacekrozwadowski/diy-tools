@@ -1,2 +1,4 @@
 # Zależności narzędzi z tools/ (PEP 508, tylko pakiety z gotowymi wheelami).
 atlassian-python-api>=4.0,<6
+# Zamiana treści stron Confluence na Markdown (instaluje ją też atlassian-python-api).
+beautifulsoup4>=4.12,<5

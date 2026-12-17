@@ -17,6 +17,7 @@ dependencies = [
     "diy-agent-toolkit @ https://github.com/jacekrozwadowski/diy-agent-toolkit/releases/download/v1.2.0/diy_agent_toolkit-1.2.0-py3-none-any.whl",
     # Zależności pluginów (każda pozycja z plugins/*/requirements.txt; pilnuje tego test).
     "atlassian-python-api>=4.0,<6",
+    "beautifulsoup4>=4.12,<5",
 ]
 
 [project.optional-dependencies]
