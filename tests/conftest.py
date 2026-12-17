@@ -41,8 +41,9 @@ def load_package(plugin: Path) -> str:
     """Rejestruje ``tools/`` pluginu jako osobny pakiet (jak DIY 1.3) i zwraca jego nazwę.
 
     DIY 1.3 ładuje każdy plugin jako pakiet, więc wspólny kod importuje się względnie
-    (``from ._client import x``). Wydanie 1.2 z pyproject tego jeszcze nie umie, dlatego
-    pakiet tworzymy tutaj, a moduły zbieramy tą samą regułą co DIY.
+    (``from ._client import x``). Testy trzymają własny, stały pakiet (DIY tworzy świeży przy
+    każdym wczytaniu rejestru), żeby atrapy podmienione w ``_client`` widziały też narzędzia.
+    Zgodność z prawdziwym ładowaniem DIY sprawdza ``test_tools_load_like_diy``.
     """
     if "diy_tools_test_plugins" not in sys.modules:
         root = types.ModuleType("diy_tools_test_plugins")

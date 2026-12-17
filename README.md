@@ -13,7 +13,7 @@ Opis formatu: [docs/format-pluginu.md](docs/format-pluginu.md).
 
 ## Instalacja w DIY
 
-Od DIY 1.3 (w przygotowaniu):
+Od DIY 1.3.0:
 
 ```
 diy plugins add https://github.com/jacekrozwadowski/diy-tools --plugin jira-testy

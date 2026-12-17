@@ -120,3 +120,16 @@ def test_shared_code_imported_relatively(plugin: Path) -> None:
     for path in sorted((plugin / "tools").glob("*.py")):
         for name in pattern.findall(path.read_text(encoding="utf-8")):
             assert name not in local, f"{path.name}: importuj {name} względnie (from .{name} ...)"
+
+
+@pytest.mark.parametrize("plugin", PLUGINS, ids=IDS)
+def test_tools_load_like_diy(plugin: Path) -> None:
+    from diy_agent_toolkit.core.registry import load_module_tools, plugin_package
+
+    package = plugin_package(plugin.name, plugin / "tools")
+    names = {
+        tool.name
+        for path in tool_files(plugin)
+        for tool in load_module_tools(path, f"plugin:{plugin.name}", package)
+    }
+    assert names == set(load_tools(plugin))
