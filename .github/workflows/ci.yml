@@ -3,6 +3,8 @@ name: CI
 on:
   push:
     branches: [main]
+    # Wydanie pluginu: tag <plugin>-v<wersja>, np. jira-testy-v0.1.0.
+    tags: ["*-v*"]
   pull_request:
   workflow_dispatch:
 
@@ -33,3 +35,31 @@ jobs:
       - run: ruff check .
       - run: ruff format --check .
       - run: pytest
+
+  release:
+    name: Wydanie pluginu w GitHub Releases
+    needs: [test]
+    if: startsWith(github.ref, 'refs/tags/')
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - name: Sprawdź wersję i spakuj plugin
+        id: pack
+        shell: bash
+        run: |
+          ZIP="$(python scripts/pack_plugin.py "$GITHUB_REF_NAME")"
+          echo "zip=$ZIP" >> "$GITHUB_OUTPUT"
+          ls -l dist
+      - name: Utwórz wydanie z zipem pluginu
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          TITLE="${GITHUB_REF_NAME%-v*} ${GITHUB_REF_NAME##*-v}"
+          gh release create "$GITHUB_REF_NAME" "${{ steps.pack.outputs.zip }}" \
+            --title "$TITLE" --notes-file dist/notes.md

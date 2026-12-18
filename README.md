@@ -28,6 +28,18 @@ claude plugin marketplace add jacekrozwadowski/diy-tools
 claude plugin install jira-testy@diy-tools
 ```
 
+## Wydanie pluginu
+
+Każdy plugin ma własne wydania z tagiem `<plugin>-v<wersja>`:
+
+1. Podnieś `version` w `plugins/<plugin>/.claude-plugin/plugin.json` i we wpisie w
+   `.claude-plugin/marketplace.json`, dopisz sekcję `## [<wersja>]` w `plugins/<plugin>/CHANGELOG.md`.
+2. Commit na `main`, potem tag i push: `git tag jira-testy-v0.1.0` i `git push origin jira-testy-v0.1.0`.
+3. CI uruchamia testy, sprawdza zgodność wersji z tagiem (`scripts/pack_plugin.py`), pakuje
+   plugin do `jira-testy-0.1.0.zip` i tworzy wydanie w GitHub Releases z opisem z CHANGELOG.
+
+Instalacja z wydania: `diy plugins add <adres zipa z wydania>` albo pobrany plik `.zip`.
+
 ## Praca nad repo
 
 ```
