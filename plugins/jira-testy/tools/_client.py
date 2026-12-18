@@ -9,9 +9,11 @@ Zmienne:
     CONFLUENCE_URL, CONFLUENCE_PAT     Confluence Server/DC i jego PAT
     JIRA_VERIFY_SSL, CONFLUENCE_VERIFY_SSL
                                        ``false`` wyłącza sprawdzanie certyfikatu (self-signed)
+    JIRA_USE_PROXY, CONFLUENCE_USE_PROXY
+                                       ``true`` kieruje ruch przez proxy z [network] DIY
 
-Proxy i certyfikaty firmowe bierzemy z sekcji ``[network]`` konfiguracji DIY
-(``~/.diy/config.toml``), tak jak ``http_client()`` z SDK.
+Certyfikat firmowy (``ca_bundle``) bierzemy z sekcji ``[network]`` konfiguracji DIY
+(``~/.diy/config.toml``).
 
 Klienta tworzy ``FACTORIES[system]``; testy podmieniają je na atrapę, więc nie
 potrzebują sieci ani prawdziwej Jiry. Narzędzia korzystają tylko z ``get``/``post``
@@ -22,7 +24,6 @@ from __future__ import annotations
 
 import os
 import re
-import ssl
 from collections.abc import Callable
 from typing import Any
 from urllib.parse import quote, urlsplit, urlunsplit
@@ -35,6 +36,7 @@ SYSTEMS = ("jira", "confluence")
 DEFAULT_LIMIT = 8000
 
 FALSE_VALUES = {"0", "false", "no", "nie", "off"}
+TRUE_VALUES = {"1", "true", "yes", "tak", "on"}
 
 
 class MissingConfig(ToolException):
@@ -83,57 +85,47 @@ def _proxy_url(proxy: str, auth: tuple[str, str] | None) -> str:
     return urlunsplit(parts._replace(netloc=f"{user}:{password}@{parts.netloc}"))
 
 
-def session(system: str) -> Any:
-    """Sesja ``requests`` z proxy i certyfikatami DIY oraz opcją ``<SYSTEM>_VERIFY_SSL``."""
-    import requests
-    from requests.adapters import HTTPAdapter
+def connection_kwargs(system: str) -> dict[str, Any]:
+    """Argumenty połączenia dla klienta atlassian-python-api (``verify_ssl``, ``proxies``).
 
-    result = requests.Session()
+    - ``verify_ssl``: ``False`` przy ``<SYSTEM>_VERIFY_SSL=false``, ścieżka ``ca_bundle``
+      z sekcji [network] DIY, a przy ``system_certs`` bez ``ca_bundle`` magazyn systemowy.
+    - ``proxies``: serwery Jira/Confluence są zwykle wewnętrzne, więc proxy z [network] DIY
+      jest używane tylko przy ``<SYSTEM>_USE_PROXY=true``. Bez tego działają zwykłe
+      zmienne HTTPS_PROXY/NO_PROXY.
+    """
     network = _network()
-    if network is not None and network.proxy:
-        url = _proxy_url(network.proxy, network.proxy_auth())
-        result.proxies = {"http": url, "https": url}
-        if network.no_proxy:
-            result.proxies["no_proxy"] = network.no_proxy
+    kwargs: dict[str, Any] = {}
     if not verify_ssl(system):
         import urllib3
 
         urllib3.disable_warnings(urllib3.exceptions.InsecureRequestWarning)
-        result.verify = False
+        kwargs["verify_ssl"] = False
+    elif network is not None and network.ca_bundle:
+        kwargs["verify_ssl"] = os.path.expanduser(network.ca_bundle)
     elif network is not None and network.system_certs:
         import truststore
 
-        context = truststore.SSLContext(ssl.PROTOCOL_TLS_CLIENT)
-        if network.ca_bundle:
-            context.load_verify_locations(cafile=os.path.expanduser(network.ca_bundle))
-
-        class _SystemCerts(HTTPAdapter):
-            def init_poolmanager(self, *args: Any, **kwargs: Any) -> Any:
-                kwargs["ssl_context"] = context
-                return super().init_poolmanager(*args, **kwargs)
-
-            def proxy_manager_for(self, *args: Any, **kwargs: Any) -> Any:
-                kwargs["ssl_context"] = context
-                return super().proxy_manager_for(*args, **kwargs)
-
-        result.mount("https://", _SystemCerts())
-    elif network is not None and network.ca_bundle:
-        result.verify = os.path.expanduser(network.ca_bundle)
-    return result
+        truststore.inject_into_ssl()
+    use_proxy = os.environ.get(f"{system.upper()}_USE_PROXY", "").strip().lower()
+    if network is not None and network.proxy and use_proxy in TRUE_VALUES:
+        url = _proxy_url(network.proxy, network.proxy_auth())
+        kwargs["proxies"] = {"http": url, "https": url}
+    return kwargs
 
 
 def _jira() -> Any:
     from atlassian import Jira
 
     url, token = settings("jira")
-    return Jira(url=url, token=token, session=session("jira"))
+    return Jira(url=url, token=token, **connection_kwargs("jira"))
 
 
 def _confluence() -> Any:
     from atlassian import Confluence
 
     url, token = settings("confluence")
-    return Confluence(url=url, token=token, session=session("confluence"))
+    return Confluence(url=url, token=token, **connection_kwargs("confluence"))
 
 
 FACTORIES: dict[str, Callable[[], Any]] = {"jira": _jira, "confluence": _confluence}

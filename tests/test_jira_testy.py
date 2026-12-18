@@ -60,25 +60,48 @@ def test_fake_replaces_real_client(fake_atlassian) -> None:
 
 def test_verify_ssl_flag(monkeypatch: pytest.MonkeyPatch) -> None:
     client_mod = plugin_module(PLUGIN, "_client")
-
+    monkeypatch.setattr(client_mod, "_network", lambda: None)
     monkeypatch.delenv("JIRA_VERIFY_SSL", raising=False)
     assert client_mod.verify_ssl("jira")
+    assert client_mod.connection_kwargs("jira") == {}
     monkeypatch.setenv("JIRA_VERIFY_SSL", "false")
     assert not client_mod.verify_ssl("jira")
-    assert client_mod.session("jira").verify is False
+    assert client_mod.connection_kwargs("jira") == {"verify_ssl": False}
 
 
-def test_session_uses_diy_proxy(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_ca_bundle_from_diy(monkeypatch: pytest.MonkeyPatch) -> None:
     from diy_agent_toolkit.core.network import NetworkSettings
 
     client_mod = plugin_module(PLUGIN, "_client")
-    net = NetworkSettings(proxy="http://proxy.example.com:8080", no_proxy=".example.com")
+    net = NetworkSettings(proxy="http://proxy.example.com:8080", ca_bundle="/certs/firma.pem")
     monkeypatch.setattr(client_mod, "_network", lambda: net)
+    monkeypatch.delenv("JIRA_VERIFY_SSL", raising=False)
+    monkeypatch.delenv("JIRA_USE_PROXY", raising=False)
+    # Proxy z [network] nie jest używane domyślnie (serwery wewnętrzne).
+    assert client_mod.connection_kwargs("jira") == {"verify_ssl": "/certs/firma.pem"}
+
+
+def test_proxy_on_request(monkeypatch: pytest.MonkeyPatch) -> None:
+    from diy_agent_toolkit.core.network import NetworkSettings
+
+    client_mod = plugin_module(PLUGIN, "_client")
+    net = NetworkSettings(proxy="http://proxy.example.com:8080")
+    monkeypatch.setattr(client_mod, "_network", lambda: net)
+    monkeypatch.setenv("JIRA_USE_PROXY", "true")
     monkeypatch.setenv("DIY_PROXY_USER", "jan")
     monkeypatch.setenv("DIY_PROXY_PASSWORD", "p@ss")
-    proxies = client_mod.session("jira").proxies
+    proxies = client_mod.connection_kwargs("jira")["proxies"]
     assert proxies["https"] == "http://jan:p%40ss@proxy.example.com:8080"
-    assert proxies["no_proxy"] == ".example.com"
+
+
+def test_real_client_gets_kwargs(monkeypatch: pytest.MonkeyPatch) -> None:
+    client_mod = plugin_module(PLUGIN, "_client")
+    monkeypatch.setattr(client_mod, "_network", lambda: None)
+    monkeypatch.setenv("JIRA_URL", "https://jira.example.com")
+    monkeypatch.setenv("JIRA_PAT", "token")
+    monkeypatch.setenv("JIRA_VERIFY_SSL", "false")
+    jira = client_mod._jira()
+    assert jira.url == "https://jira.example.com" and jira.verify_ssl is False
 
 
 def test_describe_error() -> None:

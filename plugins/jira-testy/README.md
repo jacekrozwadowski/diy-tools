@@ -52,7 +52,9 @@ CONFLUENCE_PAT=...
 # CONFLUENCE_VERIFY_SSL=false
 ```
 
-Proxy i certyfikaty firmowe są brane z sekcji `[network]` w `~/.diy/config.toml`.
+Certyfikat firmowy (`ca_bundle`) jest brany z sekcji `[network]` w `~/.diy/config.toml`.
+Proxy z `[network]` nie jest domyślnie używane, bo Jira i Confluence są zwykle w sieci
+wewnętrznej; włącza je `JIRA_USE_PROXY=true` / `CONFLUENCE_USE_PROXY=true`.
 
 Pola Jiry (opcjonalnie, wartości domyślne w nawiasach):
 
