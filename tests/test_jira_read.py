@@ -53,7 +53,8 @@ def test_issues_compact(get_issues, fake_atlassian) -> None:
         "type": "Story",
         "status": "Open",
         "priority": "Major",
-        "creator": "jan.kowalski",
+        "owner": "jan.kowalski",
+        "owner_name": "Jan Kowalski",
         "summary": "Zgłoszenie ABC-2",
         "labels": ["web"],
         "components": ["Logowanie"],
@@ -72,7 +73,18 @@ def test_extra_fields_and_limit(get_issues, fake_atlassian) -> None:
     assert "[... przycięto" in item["customfield_1"]
     _, path, params = jira.calls[0]
     assert path == "rest/api/2/search" and params["fields"].endswith(",customfield_1")
-    assert "creator" in params["fields"].split(",")
+    assert {"assignee", "creator"} <= set(params["fields"].split(","))
+
+
+def test_owner_prefers_assignee() -> None:
+    module = plugin_module(PLUGIN, "jira_read")
+    both = {
+        "assignee": {"name": "anna.nowak", "displayName": "Anna Nowak"},
+        "creator": {"name": "jan.kowalski", "displayName": "Jan Kowalski"},
+    }
+    assert module.owner(both) == {"owner": "anna.nowak", "owner_name": "Anna Nowak"}
+    assert module.owner({**both, "assignee": None})["owner"] == "jan.kowalski"
+    assert module.owner({}) == {}
 
 
 def test_max_results_capped(get_issues, fake_atlassian) -> None:

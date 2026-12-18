@@ -12,8 +12,9 @@ metadata:
 
 1. Ustal z użytkownikiem: projekt Jira (np. ABC), rodzaj testów (tabela niżej), źródła
    (JQL albo klucze zgłoszeń, linki do stron Confluence). Nie zgaduj projektu.
-   `assignee` planu to `creator` (twórca) zgłoszenia źródłowego z `jira_get_issues`
-   (login, np. `jan.kowalski`); gdy go brak, zostaw puste.
+   `assignee` (plan i przypadki) to `owner` zgłoszenia źródłowego z `jira_get_issues`
+   (login osoby przypisanej, a gdy brak, twórcy, np. `jan.kowalski`); użytkownikowi
+   pokazuj `owner_name`. Gdy brak `owner`, zostaw puste.
 2. Czytaj krótko: `jira_get_issues`, potem `confluence_get_pages`. Gdy wynik ma
    `truncated: true`, wybierz z listy `sections` potrzebne nagłówki i pobierz je ponownie
    z `keywords`. Nie pobieraj wszystkiego naraz.

@@ -15,7 +15,7 @@ inputs:
   assignee:
     type: string
     default: ""
-    description: "Login osoby przypisanej (puste = twórca pierwszego zgłoszenia z jql)"
+    description: "Login osoby przypisanej (puste = owner pierwszego zgłoszenia z jql: assignee, a gdy brak, creator)"
   max_cases: {type: integer, default: 8, description: "Najwięcej przypadków testowych"}
   save: {type: boolean, default: false, description: "true = zapis w Jirze, false = tylko podgląd"}
 # Zapis w Jirze bez pytania, ale tylko gdy save=true (krok save).
@@ -59,7 +59,7 @@ steps:
       description: "${{ steps.cases.output.description }}"
       test_type: "${{ inputs.test_type }}"
       cases: "${{ steps.cases.output.cases }}"
-      assignee: "${{ inputs.assignee or (steps.issues.output.issues[0].creator if steps.issues.output and len(steps.issues.output.issues) > 0 and 'creator' in steps.issues.output.issues[0] else '') }}"
+      assignee: "${{ inputs.assignee or (steps.issues.output.issues[0].owner if steps.issues.output and len(steps.issues.output.issues) > 0 and 'owner' in steps.issues.output.issues[0] else '') }}"
       dry_run: true
   - id: save
     tool: jira_create_test_plan
@@ -70,6 +70,6 @@ steps:
       description: "${{ steps.cases.output.description }}"
       test_type: "${{ inputs.test_type }}"
       cases: "${{ steps.cases.output.cases }}"
-      assignee: "${{ inputs.assignee or (steps.issues.output.issues[0].creator if steps.issues.output and len(steps.issues.output.issues) > 0 and 'creator' in steps.issues.output.issues[0] else '') }}"
+      assignee: "${{ inputs.assignee or (steps.issues.output.issues[0].owner if steps.issues.output and len(steps.issues.output.issues) > 0 and 'owner' in steps.issues.output.issues[0] else '') }}"
       dry_run: false
 output: "${{ steps.save.output if inputs.save else steps.preview.output }}"

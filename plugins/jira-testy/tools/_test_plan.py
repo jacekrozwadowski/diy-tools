@@ -162,9 +162,7 @@ def plan_fields(
         "labels": labels(test_type, config),
         "priority": {"name": config.priority},
     }
-    who = assignee.strip() or config.assignee
-    if who:
-        fields["assignee"] = {"name": who}
+    fields.update(assignee_field(assignee, config))
     return fields
 
 
@@ -177,8 +175,19 @@ def steps_value(steps: list[StepInput]) -> dict[str, Any]:
     }
 
 
+def assignee_field(assignee: str, config: PlanConfig) -> dict[str, Any]:
+    """``{"assignee": {"name": login}}`` albo pusty słownik, gdy nikogo nie wskazano."""
+    who = assignee.strip() or config.assignee
+    return {"assignee": {"name": who}} if who else {}
+
+
 def case_fields(
-    project: str, plan_key: str, case: CaseInput, test_type: str, config: PlanConfig
+    project: str,
+    plan_key: str,
+    case: CaseInput,
+    test_type: str,
+    config: PlanConfig,
+    assignee: str = "",
 ) -> dict[str, Any]:
     """Pola zgłoszenia Test Case podpiętego pod Test Plan (``parent``)."""
     case_type: Any = {"value": case.type} if config.case_type_as_option else case.type
@@ -192,4 +201,5 @@ def case_fields(
         "priority": {"name": config.priority},
         config.case_type_field: case_type,
         config.steps_field: steps_value(case.steps),
+        **assignee_field(assignee, config),
     }

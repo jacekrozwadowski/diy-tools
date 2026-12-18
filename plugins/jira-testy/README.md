@@ -72,9 +72,10 @@ Pola Jiry (opcjonalnie, wartości domyślne w nawiasach):
 | `JIRA_TEST_STEPS_FIELD` | pole tabeli kroków (`customfield_10208`) |
 
 Test Plan dostaje etykietę z rodzajem testów (`Unit`, `Regresja`, `Systemowe`,
-`Wydajnosciowe`, `Integracyjne`) i `assignee`: twórcę (`creator`) zgłoszenia źródłowego
-(w przepływie z pierwszego zgłoszenia z `jql`, w czacie podaje go model), parametr
-`assignee` albo `JIRA_TEST_ASSIGNEE`. Test Case ma tę samą etykietę, `parent` = klucz planu,
+`Wydajnosciowe`, `Integracyjne`) i `assignee`: osobę przypisaną do zgłoszenia źródłowego, a gdy jej brak, jego twórcę
+(`jira_get_issues` zwraca ją jako `owner` = login i `owner_name` = nazwa wyświetlana;
+w przepływie z pierwszego zgłoszenia z `jql`, w czacie podaje ją model), parametr
+`assignee` albo `JIRA_TEST_ASSIGNEE`. Ten sam `assignee` dostają Test Case'y. Test Case ma tę samą etykietę, `parent` = klucz planu,
 typ `Pozytywny`/`Negatywny`/`Graniczny` i kroki (Action, Input, Expected result).
 
 ## Pliki

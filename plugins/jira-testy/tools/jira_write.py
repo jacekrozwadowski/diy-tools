@@ -77,7 +77,7 @@ def jira_create_test_plan(
         "steps (lista {action, input, expected})",
     ],
     assignee: Annotated[
-        str, "Login osoby przypisanej: creator zgłoszenia źródłowego z jira_get_issues"
+        str, "Login osoby przypisanej do planu i przypadków: owner zgłoszenia z jira_get_issues"
     ] = "",
     dry_run: Annotated[bool, "True = tylko podgląd, bez zapisu w Jirze"] = True,
 ) -> dict[str, Any]:
@@ -100,7 +100,9 @@ def jira_create_test_plan(
     plan = plan_fields(project_key, summary.strip(), description.strip(), kind, config, assignee)
 
     if dry_run:
-        sample = case_fields(project_key, PLAN_KEY_PLACEHOLDER, valid_cases[0], kind, config)
+        sample = case_fields(
+            project_key, PLAN_KEY_PLACEHOLDER, valid_cases[0], kind, config, assignee
+        )
         return _preview(plan, valid_cases, sample)
 
     api = client("jira")
@@ -118,7 +120,7 @@ def jira_create_test_plan(
         "errors": [],
     }
     for case in valid_cases:
-        fields = case_fields(project_key, plan_key, case, kind, config)
+        fields = case_fields(project_key, plan_key, case, kind, config, assignee)
         try:
             done = api.post("rest/api/2/issue", data={"fields": fields})
             result["test_cases"].append({"key": done.get("key"), "summary": case.summary})

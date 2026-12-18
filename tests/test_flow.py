@@ -77,7 +77,8 @@ def test_preview_by_default(engine, flow, fake_atlassian) -> None:
             "fields": {
                 "summary": "Logowanie",
                 "description": "Hasło",
-                "creator": {"name": "anna.nowak"},
+                "assignee": None,
+                "creator": {"name": "anna.nowak", "displayName": "Anna Nowak"},
             },
         }
     ]
@@ -107,6 +108,7 @@ def test_save_creates_issues(engine, flow, fake_atlassian) -> None:
     assert run.output["test_plan"]["key"] == "ABC-1"
     assert [c["key"] for c in run.output["test_cases"]] == ["ABC-2"]
     assert jira.created[0]["fields"]["assignee"] == {"name": "jan.kowalski"}
+    assert jira.created[1]["fields"]["assignee"] == {"name": "jan.kowalski"}
     assert "Hasło min. 8 znaków" in engine.prompts[0]
 
 

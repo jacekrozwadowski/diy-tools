@@ -125,7 +125,7 @@ def test_assignee_and_extra_labels(create, fake_atlassian, monkeypatch) -> None:
     plan = jira.created[0]["fields"]
     assert plan["assignee"] == {"name": "jan.kowalski"}
     assert plan["labels"] == ["Regresja", "TestAutomation", "Sprint7"]
-    assert "assignee" not in jira.created[1]["fields"]
+    assert jira.created[1]["fields"]["assignee"] == {"name": "jan.kowalski"}
     assert jira.created[1]["fields"]["labels"] == ["Regresja", "TestAutomation", "Sprint7"]
 
 

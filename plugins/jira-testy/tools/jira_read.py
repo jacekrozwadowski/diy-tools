@@ -17,6 +17,7 @@ BASE_FIELDS = [
     "issuetype",
     "status",
     "priority",
+    "assignee",
     "creator",
     "labels",
     "components",
@@ -53,6 +54,19 @@ def _value(field: Any) -> Any:
     return field
 
 
+def owner(fields: dict[str, Any]) -> dict[str, str]:
+    """Osoba odpowiedzialna za zgłoszenie: przypisana (assignee), a gdy brak, twórca (creator).
+
+    ``owner`` to login (pole ``name``), którego Jira Server/DC wymaga przy zapisie,
+    a ``owner_name`` to nazwa wyświetlana (``displayName``) do pokazania użytkownikowi.
+    """
+    for key in ("assignee", "creator"):
+        user = fields.get(key)
+        if isinstance(user, dict) and user.get("name"):
+            return {"owner": user["name"], "owner_name": user.get("displayName", "")}
+    return {}
+
+
 def issue_summary(issue: dict[str, Any], extra: list[str], max_chars: int) -> dict[str, Any]:
     """Zgłoszenie jako zwięzły słownik z przyciętym opisem."""
     fields = issue.get("fields") or {}
@@ -63,7 +77,7 @@ def issue_summary(issue: dict[str, Any], extra: list[str], max_chars: int) -> di
         "type": _value(fields.get("issuetype")),
         "status": _value(fields.get("status")),
         "priority": _value(fields.get("priority")),
-        "creator": _value(fields.get("creator")),
+        **owner(fields),
         "summary": fields.get("summary", ""),
         "labels": fields.get("labels") or [],
         "components": _value(fields.get("components") or []),
