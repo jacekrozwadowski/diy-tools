@@ -47,6 +47,8 @@ JIRA_URL=https://jira.example.com
 JIRA_PAT=...
 CONFLUENCE_URL=https://confluence.example.com
 CONFLUENCE_PAT=...
+# Gdy Confluence przyjmuje PAT tylko jako hasło (logowanie Basic):
+# CONFLUENCE_USER=twoj.login
 # Opcjonalnie dla certyfikatów self-signed:
 # JIRA_VERIFY_SSL=false
 # CONFLUENCE_VERIFY_SSL=false

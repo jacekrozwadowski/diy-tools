@@ -104,6 +104,19 @@ def test_real_client_gets_kwargs(monkeypatch: pytest.MonkeyPatch) -> None:
     assert jira.url == "https://jira.example.com" and jira.verify_ssl is False
 
 
+def test_confluence_basic_auth(monkeypatch: pytest.MonkeyPatch) -> None:
+    client_mod = plugin_module(PLUGIN, "_client")
+    monkeypatch.setattr(client_mod, "_network", lambda: None)
+    monkeypatch.setenv("CONFLUENCE_URL", "https://wiki.example.com")
+    monkeypatch.setenv("CONFLUENCE_PAT", "tajny")
+    monkeypatch.delenv("CONFLUENCE_USER", raising=False)
+    assert client_mod.auth_kwargs("confluence", "tajny") == {"token": "tajny"}
+    monkeypatch.setenv("CONFLUENCE_USER", "jan.kowalski")
+    wiki = client_mod._confluence()
+    assert (wiki.username, wiki.password) == ("jan.kowalski", "tajny")
+    assert wiki.session.auth == ("jan.kowalski", "tajny")
+
+
 def test_describe_error() -> None:
     from conftest import FakeHTTPError
 

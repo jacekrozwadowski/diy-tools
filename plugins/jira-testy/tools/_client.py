@@ -9,6 +9,7 @@ Zmienne:
     CONFLUENCE_URL, CONFLUENCE_PAT     Confluence Server/DC i jego PAT
     JIRA_VERIFY_SSL, CONFLUENCE_VERIFY_SSL
                                        ``false`` wyłącza sprawdzanie certyfikatu (self-signed)
+    JIRA_USER, CONFLUENCE_USER         login: wtedy logowanie Basic (login + PAT jako hasło)
     JIRA_USE_PROXY, CONFLUENCE_USE_PROXY
                                        ``true`` kieruje ruch przez proxy z [network] DIY
 
@@ -114,18 +115,29 @@ def connection_kwargs(system: str) -> dict[str, Any]:
     return kwargs
 
 
+def auth_kwargs(system: str, token: str) -> dict[str, Any]:
+    """Logowanie: PAT jako Bearer albo, gdy ustawiono ``<SYSTEM>_USER``, Basic z loginem
+    i tokenem jako hasłem (niektóre instancje Confluence przyjmują PAT tylko tak)."""
+    user = os.environ.get(f"{system.upper()}_USER", "").strip()
+    if user:
+        return {"username": user, "password": token}
+    return {"token": token}
+
+
 def _jira() -> Any:
     from atlassian import Jira
 
     url, token = settings("jira")
-    return Jira(url=url, token=token, **connection_kwargs("jira"))
+    return Jira(url=url, **auth_kwargs("jira", token), **connection_kwargs("jira"))
 
 
 def _confluence() -> Any:
     from atlassian import Confluence
 
     url, token = settings("confluence")
-    return Confluence(url=url, token=token, **connection_kwargs("confluence"))
+    return Confluence(
+        url=url, **auth_kwargs("confluence", token), **connection_kwargs("confluence")
+    )
 
 
 FACTORIES: dict[str, Callable[[], Any]] = {"jira": _jira, "confluence": _confluence}
